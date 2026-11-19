@@ -22,7 +22,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `myrtea_kafka_connector_message_in_flight_since_timestamp_seconds{topic,partition}`. A flat message counter can mean a
   quiet topic or a stuck consumer: a partition is stuck when its in-flight value is above 0 and old. `last_poll` alone
   cannot tell (it is shared by every loop, and with franz-go it stops on a quiet topic)
-
+- Add `ActionConditionSlot.Offset`: an action can depend on a "set" action at any number of ticks back
+  (T, T-1, T-2, ...), one slot per offset
+- Add `ActionCondition.Slot`, `ActionCondition.MaxEnabledOffset` and `ActionCondition.Validate`
+  (offset between 0 and `MaxActionConditionOffset`, no duplicate, action set required when enabled),
+  checked by `DefaultRule.IsValid`
+- 
 ### Changed
 
 - `redis.NewRedisClient` scans the cluster topology every 30s (`redis.DefaultShardsRefreshInterval`),
@@ -33,6 +38,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (1 to 31), as its name says; it returned the day of the week. Rules, facts or parameters that relied on the
   weekday through "dayOfMonth" now get the day of the month and must use `extract_from_date(date, "dayOfWeek")`
   (new component, Monday = 1) or `dayOfWeek(date)` instead
+- `ActionCondition` holds a list of `Slots` instead of the fixed `T` and `TMinus1` fields.
+  The former JSON format (`t`, `t_minus_1`) is still read and converted to offsets 0 and 1,
+  the `slots` format is the only one written
 
 ### Fixed
 
