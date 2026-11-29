@@ -39,6 +39,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`[]int`, `[]float64`, `[]string`) behave as before, an empty one still giving 0 or ""
 - `calendar_add_od` and `calendar_delay_od` return an error when the calendar name is not a string,
   instead of panicking (the panic was recovered into the error "interface conversion: ...")
+- `generate_time_range_indexes` recognises the hourly templates `YYYYMMDDHH` and `YYYY-MM-DD-HH`: they were
+  taken for daily ones (one index per day, without the hour). Daily, monthly and yearly templates give the
+  same result as before
 
 ## [v5.4.7] - 2026-10-06
 

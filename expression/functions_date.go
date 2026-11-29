@@ -714,6 +714,12 @@ func generateTimeRangeIndexes(args ...interface{}) (string, error) {
 
 func detectDateFormat(template string) (format string, mode string, err error) {
 	switch {
+	// Hourly formats first: they contain the daily ones
+	case strings.Contains(template, "YYYYMMDDHH"):
+		return "2006010215", "hourly", nil
+	case strings.Contains(template, "YYYY-MM-DD-HH"):
+		return "2006-01-02-15", "hourly", nil
+
 	case strings.Contains(template, "YYYY.MM.DD"):
 		return "2006.01.02", "daily", nil
 	case strings.Contains(template, "YYYY-MM-DD"):
@@ -732,10 +738,6 @@ func detectDateFormat(template string) (format string, mode string, err error) {
 	case strings.Contains(template, "YYYYMM"):
 		return "200601", "monthly", nil
 
-	case strings.Contains(template, "YYYYMMDDHH"):
-		return "2006010215", "hourly", nil
-	case strings.Contains(template, "YYYY-MM-DD-HH"):
-		return "2006-01-02-15", "hourly", nil
 	case strings.Contains(template, "YYYY"):
 		return "2006", "yearly", nil
 	}
