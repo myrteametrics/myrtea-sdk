@@ -37,6 +37,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   failed on such arrays. An empty array is an error ("max() expects a non-empty array"); each function now
   reports its own error message instead of "Not suported input type in function length". Go-typed slices
   (`[]int`, `[]float64`, `[]string`) behave as before, an empty one still giving 0 or ""
+- `calendar_add_od` and `calendar_delay_od` return an error when the calendar name is not a string,
+  instead of panicking (the panic was recovered into the error "interface conversion: ...")
 
 ## [v5.4.7] - 2026-10-06
 
