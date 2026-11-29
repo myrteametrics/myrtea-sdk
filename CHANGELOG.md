@@ -25,6 +25,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   can be marshalled (it failed with `invalid character '\n' in string`), and a backslash escape such as
   `"\n"` inside a gval string is kept instead of being turned into the character it stands for.
   Expressions without backslash nor control character are encoded byte for byte as before
+- `render.JSON` and `render.Error` encode the body before writing the status: a response that cannot be
+  encoded is answered with a single `ErrAPIEncodeJSONBody` error and a 500 status, instead of an error
+  appended to a response already sent with status 200. Successful responses are unchanged
 
 ## [v5.4.7] - 2026-10-06
 
