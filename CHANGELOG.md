@@ -32,6 +32,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `render.JSON` and `render.Error` encode the body before writing the status: a response that cannot be
   encoded is answered with a single `ErrAPIEncodeJSONBody` error and a 500 status, instead of an error
   appended to a response already sent with status 200. Successful responses are unchanged
+- `max`, `min`, `sum` and `average` accept the arrays expressions and fact data produce (`[]interface{}`):
+  numbers or numeric strings, and for `max` and `min` also arrays of strings, compared as text. They always
+  failed on such arrays. An empty array is an error ("max() expects a non-empty array"); each function now
+  reports its own error message instead of "Not suported input type in function length". Go-typed slices
+  (`[]int`, `[]float64`, `[]string`) behave as before, an empty one still giving 0 or ""
 
 ## [v5.4.7] - 2026-10-06
 
