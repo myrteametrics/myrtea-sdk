@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"strings"
+	"fmt"
 
 	"github.com/myrteametrics/myrtea-sdk/v5/expression"
 )
@@ -50,11 +50,36 @@ func (exp Expression) Evaluate(k KnowledgeBase) (interface{}, error) {
 	return expression.Process(expression.LangEval, string(exp), k.GetFacts())
 }
 
-// MarshalJSON mashals a Expression to a a quoted json string
+// MarshalJSON marshals an Expression to a JSON string.
+// Only the characters JSON requires to escape are escaped: the double quote, the backslash and the control
+// characters. Every other byte is written as is (unlike json.Marshal, HTML characters, U+2028 and U+2029 are
+// not escaped here), so an expression without backslash nor control character is written as it always was.
 func (exp Expression) MarshalJSON() ([]byte, error) {
-	buffer := bytes.NewBufferString(`"`)
-	buffer.WriteString(strings.Replace(string(exp), "\"", "\\\"", -1))
-	buffer.WriteString(`"`)
+	s := string(exp)
+	buffer := bytes.NewBuffer(make([]byte, 0, len(s)+2))
+	buffer.WriteByte('"')
+	for i := 0; i < len(s); i++ {
+		// Multi-byte UTF-8 sequences only hold bytes >= 0x80, which are copied as is
+		switch c := s[i]; c {
+		case '"':
+			buffer.WriteString(`\"`)
+		case '\\':
+			buffer.WriteString(`\\`)
+		case '\n':
+			buffer.WriteString(`\n`)
+		case '\r':
+			buffer.WriteString(`\r`)
+		case '\t':
+			buffer.WriteString(`\t`)
+		default:
+			if c < 0x20 {
+				fmt.Fprintf(buffer, `\u%04x`, c)
+			} else {
+				buffer.WriteByte(c)
+			}
+		}
+	}
+	buffer.WriteByte('"')
 	return buffer.Bytes(), nil
 }
 

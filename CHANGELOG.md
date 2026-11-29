@@ -18,6 +18,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Update the dependencies (rueidis v1.0.80, sarama v1.62.0, franz-go v1.22.3, chi v5.5.0, zap v1.28.0, ...).
   sarama v1.62.0 requires Go 1.26, the minimum Go version of the module goes from 1.25 to 1.26
 
+### Fixed
+
+- `ruleeng.Expression.MarshalJSON` escapes backslashes and control characters, not only double quotes:
+  a rule whose case condition, action name or action parameter holds a newline, a tab or a backslash
+  can be marshalled (it failed with `invalid character '\n' in string`), and a backslash escape such as
+  `"\n"` inside a gval string is kept instead of being turned into the character it stands for.
+  Expressions without backslash nor control character are encoded byte for byte as before
+
 ## [v5.4.7] - 2026-10-06
 
 ### Added
