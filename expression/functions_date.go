@@ -248,6 +248,9 @@ func extractFromDate(arguments ...interface{}) (interface{}, error) {
 	case "day":
 		return t.Day(), nil
 	case "dayOfMonth":
+		return t.Day(), nil
+	case "dayOfWeek":
+		// Monday = 1, Sunday = 7, as dayOfWeek()
 		return ((int(t.Weekday()) + 6) % 7) + 1, nil
 	case "hour":
 		return t.Hour(), nil

@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   as a safeguard on top of the refreshes rueidis does on redirections and connection errors
 - Update the dependencies (rueidis v1.0.80, sarama v1.62.0, franz-go v1.22.3, chi v5.5.0, zap v1.28.0, ...).
   sarama v1.62.0 requires Go 1.26, the minimum Go version of the module goes from 1.25 to 1.26
+- **Breaking for expressions using it:** `extract_from_date(date, "dayOfMonth")` returns the day of the month
+  (1 to 31), as its name says; it returned the day of the week. Rules, facts or parameters that relied on the
+  weekday through "dayOfMonth" now get the day of the month and must use `extract_from_date(date, "dayOfWeek")`
+  (new component, Monday = 1) or `dayOfWeek(date)` instead
 
 ### Fixed
 
