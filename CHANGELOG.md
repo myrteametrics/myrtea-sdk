@@ -17,6 +17,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   as a safeguard on top of the refreshes rueidis does on redirections and connection errors
 - Update the dependencies (rueidis v1.0.80, sarama v1.62.0, franz-go v1.22.3, chi v5.5.0, zap v1.28.0, ...).
   sarama v1.62.0 requires Go 1.26, the minimum Go version of the module goes from 1.25 to 1.26
+- **Breaking for expressions using it:** `extract_from_date(date, "dayOfMonth")` returns the day of the month
+  (1 to 31), as its name says; it returned the day of the week. Rules, facts or parameters that relied on the
+  weekday through "dayOfMonth" now get the day of the month and must use `extract_from_date(date, "dayOfWeek")`
+  (new component, Monday = 1) or `dayOfWeek(date)` instead
+
+### Fixed
+
+- `ruleeng.Expression.MarshalJSON` escapes backslashes and control characters, not only double quotes:
+  a rule whose case condition, action name or action parameter holds a newline, a tab or a backslash
+  can be marshalled (it failed with `invalid character '\n' in string`), and a backslash escape such as
+  `"\n"` inside a gval string is kept instead of being turned into the character it stands for.
+  Expressions without backslash nor control character are encoded byte for byte as before
+- `render.JSON` and `render.Error` encode the body before writing the status: a response that cannot be
+  encoded is answered with a single `ErrAPIEncodeJSONBody` error and a 500 status, instead of an error
+  appended to a response already sent with status 200. Successful responses are unchanged
+- `max`, `min`, `sum` and `average` accept the arrays expressions and fact data produce (`[]interface{}`):
+  numbers or numeric strings, and for `max` and `min` also arrays of strings, compared as text. They always
+  failed on such arrays. An empty array is an error ("max() expects a non-empty array"); each function now
+  reports its own error message instead of "Not suported input type in function length". Go-typed slices
+  (`[]int`, `[]float64`, `[]string`) behave as before, an empty one still giving 0 or ""
+- `calendar_add_od` and `calendar_delay_od` return an error when the calendar name is not a string,
+  instead of panicking (the panic was recovered into the error "interface conversion: ...")
+- `generate_time_range_indexes` recognises the hourly templates `YYYYMMDDHH` and `YYYY-MM-DD-HH`: they were
+  taken for daily ones (one index per day, without the hour). Daily, monthly and yearly templates give the
+  same result as before
 
 ## [v5.4.7] - 2026-10-06
 

@@ -14,15 +14,9 @@ func delayInOpenDays(arguments ...interface{}) (interface{}, error) {
 		return nil, fmt.Errorf("delayInOpenDays() expects exactly 2 or 3 string argument")
 	}
 
-	var c calendar.Calendar
-	if len(arguments) == 3 {
-		var found bool
-		c, found = calendar.GetCalendar(arguments[2].(string))
-		if !found {
-			return nil, fmt.Errorf("Calend %s not found", arguments[2].(string))
-		}
-	} else {
-		c = calendar.GetDefaultCalendar()
+	c, err := openDaysCalendar("delayInOpenDays", arguments)
+	if err != nil {
+		return nil, err
 	}
 
 	s1, ok1 := arguments[0].(string)
@@ -52,15 +46,9 @@ func addDurationOpenDays(arguments ...interface{}) (interface{}, error) {
 		return nil, fmt.Errorf("addDurationOpenDays() expects exactly 2 or 3 string argument")
 	}
 
-	var c calendar.Calendar
-	if len(arguments) == 3 {
-		var found bool
-		c, found = calendar.GetCalendar(arguments[2].(string))
-		if !found {
-			return nil, fmt.Errorf("Calend %s not found", arguments[2].(string))
-		}
-	} else {
-		c = calendar.GetDefaultCalendar()
+	c, err := openDaysCalendar("addDurationOpenDays", arguments)
+	if err != nil {
+		return nil, err
 	}
 
 	s1, ok1 := arguments[0].(string)
@@ -78,4 +66,20 @@ func addDurationOpenDays(arguments ...interface{}) (interface{}, error) {
 		return nil, fmt.Errorf("addDurationOpenDays() %s", err.Error())
 	}
 	return formatDateWithZone(c.Add(t, d)), nil
+}
+
+// openDaysCalendar returns the calendar named by the optional third argument, or the default calendar
+func openDaysCalendar(function string, arguments []interface{}) (calendar.Calendar, error) {
+	if len(arguments) < 3 {
+		return calendar.GetDefaultCalendar(), nil
+	}
+	name, ok := arguments[2].(string)
+	if !ok {
+		return nil, fmt.Errorf("%s() expects a calendar name as third argument, got %T", function, arguments[2])
+	}
+	c, found := calendar.GetCalendar(name)
+	if !found {
+		return nil, fmt.Errorf("Calend %s not found", name)
+	}
+	return c, nil
 }

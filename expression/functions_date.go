@@ -248,6 +248,9 @@ func extractFromDate(arguments ...interface{}) (interface{}, error) {
 	case "day":
 		return t.Day(), nil
 	case "dayOfMonth":
+		return t.Day(), nil
+	case "dayOfWeek":
+		// Monday = 1, Sunday = 7, as dayOfWeek()
 		return ((int(t.Weekday()) + 6) % 7) + 1, nil
 	case "hour":
 		return t.Hour(), nil
@@ -711,6 +714,12 @@ func generateTimeRangeIndexes(args ...interface{}) (string, error) {
 
 func detectDateFormat(template string) (format string, mode string, err error) {
 	switch {
+	// Hourly formats first: they contain the daily ones
+	case strings.Contains(template, "YYYYMMDDHH"):
+		return "2006010215", "hourly", nil
+	case strings.Contains(template, "YYYY-MM-DD-HH"):
+		return "2006-01-02-15", "hourly", nil
+
 	case strings.Contains(template, "YYYY.MM.DD"):
 		return "2006.01.02", "daily", nil
 	case strings.Contains(template, "YYYY-MM-DD"):
@@ -729,10 +738,6 @@ func detectDateFormat(template string) (format string, mode string, err error) {
 	case strings.Contains(template, "YYYYMM"):
 		return "200601", "monthly", nil
 
-	case strings.Contains(template, "YYYYMMDDHH"):
-		return "2006010215", "hourly", nil
-	case strings.Contains(template, "YYYY-MM-DD-HH"):
-		return "2006-01-02-15", "hourly", nil
 	case strings.Contains(template, "YYYY"):
 		return "2006", "yearly", nil
 	}
