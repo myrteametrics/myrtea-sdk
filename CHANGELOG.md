@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Add `redis.NewRedisClientWithOptions` and `redis.Options` to tune `ShardsRefreshInterval` and `ConnWriteTimeout`
+- Add `elasticsearch.CheckVersionContext` to bound the version check with a context
 
 ### Changed
 
@@ -17,6 +18,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   as a safeguard on top of the refreshes rueidis does on redirections and connection errors
 - Update the dependencies (rueidis v1.0.80, sarama v1.62.0, franz-go v1.22.3, chi v5.5.0, zap v1.28.0, ...).
   sarama v1.62.0 requires Go 1.26, the minimum Go version of the module goes from 1.25 to 1.26
+
+### Fixed
+
+- `elasticsearch.ReplaceGlobals` no longer blocks on a server which accepts the connection but never answers
+  (frozen node, proxy or load balancer without backend): the version check is bounded by
+  `elasticsearch.DefaultVersionCheckTimeout` (10s) and runs outside the global lock, so `elasticsearch.C()` is not
+  blocked meanwhile. `elasticsearch.CheckVersion` is bounded by the same timeout. A failed version check is logged
+  with its error and the client is replaced anyway, as before
 
 ## [v5.4.7] - 2026-10-06
 
