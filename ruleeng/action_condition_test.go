@@ -87,6 +87,7 @@ func TestActionConditionValidate(t *testing.T) {
 		{"nil", nil, false},
 		{"valid", &ActionCondition{Slots: []ActionConditionSlot{{Offset: 0, Enabled: true, ActionSetID: "a"}, {Offset: 3, Enabled: true, ActionSetID: "a"}}}, false},
 		{"negative", &ActionCondition{Slots: []ActionConditionSlot{{Offset: -1, Enabled: true, ActionSetID: "a"}}}, true},
+		{"at max (T-10)", &ActionCondition{Slots: []ActionConditionSlot{{Offset: MaxActionConditionOffset, Enabled: true, ActionSetID: "a"}}}, false},
 		{"too deep", &ActionCondition{Slots: []ActionConditionSlot{{Offset: MaxActionConditionOffset + 1, Enabled: true, ActionSetID: "a"}}}, true},
 		{"duplicate", &ActionCondition{Slots: []ActionConditionSlot{{Offset: 2, Enabled: true, ActionSetID: "a"}, {Offset: 2, Enabled: false, ActionSetID: "a"}}}, true},
 		{"enabled without action set", &ActionCondition{Slots: []ActionConditionSlot{{Offset: 1, Enabled: true}}}, true},
