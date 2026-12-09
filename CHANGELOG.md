@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [v5.4.8] - 2026-11-26
+## [v5.4.8] - 2026-11-19
 
 ### Added
 
@@ -27,7 +27,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add `ActionCondition.Slot`, `ActionCondition.MaxEnabledOffset` and `ActionCondition.Validate`
   (offset between 0 and `MaxActionConditionOffset`, no duplicate, action set required when enabled),
   checked by `DefaultRule.IsValid`
-- 
+- Limit the history an action condition can look back to `MaxActionConditionOffset` (T-10), for the
+  templates as well as the manual configuration: any deeper offset is rejected by `Validate`
+
 ### Changed
 
 - `redis.NewRedisClient` scans the cluster topology every 30s (`redis.DefaultShardsRefreshInterval`),
