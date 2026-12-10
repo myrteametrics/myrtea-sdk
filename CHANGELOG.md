@@ -11,14 +11,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Add `redis.NewRedisClientWithOptions` and `redis.Options` to tune `ShardsRefreshInterval` and `ConnWriteTimeout`
 
-- `BatchSink` metrics: `myrtea_sink_flush_total{status,reason}`, `myrtea_sink_flush_duration_seconds` and
-  `myrtea_sink_dropped_batches_total`, registered on the default registry (every connector exposes them)
+- `BatchSink` metrics: `myrtea_sink_batches_sent_total{status,reason}` (reasons: `request_failed`, `http_status`,
+  `marshal`, `canceled` on shutdown), `myrtea_sink_flush_duration_seconds` and `myrtea_sink_dropped_batches_total`
+  (the failed batch and those after it), registered on the default registry (every connector exposes them)
 
 - Kafka consumer metrics (new package `connector/consumermetrics`, used by both the franz-go consumer in `connector/kafka`
   and the deprecated sarama consumers): `myrtea_kafka_connector_last_poll_timestamp_seconds`,
-  `myrtea_kafka_connector_last_message_timestamp_seconds{topic}` and
-  `myrtea_kafka_connector_message_duration_seconds{topic}`. A flat message counter can mean a quiet topic or a stuck
-  consumer; the timestamps tell them apart
+  `myrtea_kafka_connector_last_message_timestamp_seconds{topic}`,
+  `myrtea_kafka_connector_message_duration_seconds{topic}` and
+  `myrtea_kafka_connector_message_in_flight_since_timestamp_seconds{topic,partition}`. A flat message counter can mean a
+  quiet topic or a stuck consumer: a partition is stuck when its in-flight value is above 0 and old. `last_poll` alone
+  cannot tell (it is shared by every loop, and with franz-go it stops on a quiet topic)
 
 ### Changed
 
@@ -31,7 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `BatchSink.flushBuffer` no longer fails silently: a failed send to the ingester is logged at error level with the
   number of dropped batches (the rest of the flush is still abandoned, behaviour unchanged)
-- `BatchSink.SendToIngester` now closes the response body (the connection could not be reused)
+- `BatchSink.SendToIngester` now drains and closes the response body (the connection could not be reused)
 
 
 ## [v5.4.7] - 2026-10-06

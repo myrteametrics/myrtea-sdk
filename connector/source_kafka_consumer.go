@@ -82,6 +82,8 @@ func (consumer *DefaultConsumer) ConsumeClaim(session sarama.ConsumerGroupSessio
 	heartbeat := time.NewTicker(consumermetrics.HeartbeatInterval)
 	defer heartbeat.Stop()
 	consumermetrics.Poll()
+	consumermetrics.Claim(claim.Topic(), claim.Partition())
+	defer consumermetrics.Release(claim.Topic(), claim.Partition())
 	for {
 		select {
 		case <-heartbeat.C:
@@ -93,8 +95,9 @@ func (consumer *DefaultConsumer) ConsumeClaim(session sarama.ConsumerGroupSessio
 				return nil
 			}
 			start := time.Now()
+			consumermetrics.Start(message.Topic, message.Partition)
 			consumer.processor.Process(message)
-			consumermetrics.Processed(message.Topic, time.Since(start))
+			consumermetrics.Processed(message.Topic, message.Partition, time.Since(start))
 			session.MarkMessage(message, "")
 
 		// Should return when `session.Context()` is done.
@@ -159,6 +162,8 @@ func (consumer *DefaultMultiConsumer) ConsumeClaim(session sarama.ConsumerGroupS
 	heartbeat := time.NewTicker(consumermetrics.HeartbeatInterval)
 	defer heartbeat.Stop()
 	consumermetrics.Poll()
+	consumermetrics.Claim(claim.Topic(), claim.Partition())
+	defer consumermetrics.Release(claim.Topic(), claim.Partition())
 	for {
 		select {
 		case <-heartbeat.C:
@@ -171,8 +176,9 @@ func (consumer *DefaultMultiConsumer) ConsumeClaim(session sarama.ConsumerGroupS
 			}
 			if processor, found := consumer.processors[message.Topic]; found {
 				start := time.Now()
+				consumermetrics.Start(message.Topic, message.Partition)
 				processor.Process(message)
-				consumermetrics.Processed(message.Topic, time.Since(start))
+				consumermetrics.Processed(message.Topic, message.Partition, time.Since(start))
 				session.MarkMessage(message, "")
 			} else {
 				zap.L().Warn("Processor not found for topic", zap.String("topic", message.Topic))

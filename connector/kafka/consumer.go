@@ -60,6 +60,9 @@ type partitionConsumer struct {
 func (pc *partitionConsumer) consume() {
 	defer close(pc.done)
 
+	consumermetrics.Claim(pc.topic, pc.partition)
+	defer consumermetrics.Release(pc.topic, pc.partition)
+
 	zap.L().Info("Starting partition consumer",
 		zap.String("topic", pc.topic),
 		zap.Int32("partition", pc.partition))
@@ -90,8 +93,9 @@ func (pc *partitionConsumer) consume() {
 // ConsumerParams.MaxPermittedPanics (see handlePanic).
 func (pc *partitionConsumer) process(record *kgo.Record) {
 	start := time.Now()
+	consumermetrics.Start(pc.topic, pc.partition)
 	defer func() {
-		consumermetrics.Processed(pc.topic, time.Since(start))
+		consumermetrics.Processed(pc.topic, pc.partition, time.Since(start))
 	}()
 	defer func() {
 		if r := recover(); r != nil {

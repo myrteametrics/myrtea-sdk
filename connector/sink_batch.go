@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"net/http"
 	"time"
 
@@ -17,10 +18,10 @@ import (
 // Until they existed, a failed send to the ingester was neither logged nor counted: the connector kept reading
 // Kafka and advancing its offsets, so its lag stayed low while no data reached the ingester.
 var (
-	metricSinkFlush = promauto.NewCounterVec(prometheus.CounterOpts{
+	metricSinkBatches = promauto.NewCounterVec(prometheus.CounterOpts{
 		Namespace: "myrtea",
-		Name:      "sink_flush_total",
-		Help:      "Batches sent to the ingester, by status (ok, error) and, on error, its reason (request_failed, http_status, marshal). request_failed = the client gave up: network error, or a 429 / 5xx still failing after its retries.",
+		Name:      "sink_batches_sent_total",
+		Help:      "Attempts to send a batch to the ingester, by status (ok, error) and, on error, its reason (request_failed, http_status, marshal, canceled). request_failed = the client gave up: network error, or a 429 / 5xx still failing after its retries. canceled = interrupted by the shutdown of the connector.",
 	}, []string{"status", "reason"})
 
 	metricSinkFlushDuration = promauto.NewHistogram(prometheus.HistogramOpts{
@@ -33,7 +34,7 @@ var (
 	metricSinkDroppedBatches = promauto.NewCounter(prometheus.CounterOpts{
 		Namespace: "myrtea",
 		Name:      "sink_dropped_batches_total",
-		Help:      "Batches abandoned without being sent because an earlier batch of the same flush failed.",
+		Help:      "Batches lost by a failed flush: the one that failed and those after it, which are not sent.",
 	})
 )
 
@@ -130,10 +131,10 @@ func (sink *BatchSink) SendToIngester(ctx context.Context, bir *BulkIngestReques
 		if errors.As(err, &se) {
 			reason = se.reason
 		}
-		metricSinkFlush.WithLabelValues("error", reason).Inc()
+		metricSinkBatches.WithLabelValues("error", reason).Inc()
 		return err
 	}
-	metricSinkFlush.WithLabelValues("ok", "").Inc()
+	metricSinkBatches.WithLabelValues("ok", "").Inc()
 	return nil
 }
 
@@ -152,10 +153,17 @@ func (sink *BatchSink) sendToIngester(ctx context.Context, bir *BulkIngestReques
 
 	resp, err := sink.Client.Do(req)
 	if err != nil {
-		return &sendError{reason: "request_failed", err: err}
+		reason := "request_failed"
+		if errors.Is(ctx.Err(), context.Canceled) {
+			reason = "canceled"
+		}
+		return &sendError{reason: reason, err: err}
 	}
-	// Always release the connection (the body was never closed before).
-	defer func() { _ = resp.Body.Close() }()
+	// Drain then close the body, so that the connection can be reused.
+	defer func() {
+		_, _ = io.Copy(io.Discard, resp.Body)
+		_ = resp.Body.Close()
+	}()
 	if resp.StatusCode != http.StatusOK {
 		// Reached for statuses the retrying client does not retry (e.g. 400, 404); 429 / 5xx surface as request_failed.
 		return &sendError{reason: "http_status", statusCode: resp.StatusCode, err: errors.New("status code != 200")}
@@ -186,13 +194,18 @@ func (sink *BatchSink) flushBuffer(ctx context.Context, buffer []Message) {
 			err := sink.SendToIngester(ctx, bir)
 			if err != nil {
 				// Behaviour unchanged (the rest of the flush is abandoned) but no longer silent.
-				dropped := len(birs) - i
+				dropped := 0
+				for _, lost := range birs[i:] {
+					if lost != nil {
+						dropped++
+					}
+				}
 				fields := []zap.Field{zap.Error(err), zap.Int("droppedBatches", dropped), zap.String("targetURL", sink.TargetURL)}
 				var se *sendError
 				if errors.As(err, &se) && se.statusCode != 0 {
 					fields = append(fields, zap.Int("statusCode", se.statusCode))
 				}
-				zap.L().Error("sink: sending a batch to the ingester failed, the rest of this flush is dropped", fields...)
+				zap.L().Error("sink: sending a batch to the ingester failed, this batch and the rest of the flush are dropped", fields...)
 				metricSinkDroppedBatches.Add(float64(dropped))
 				return
 			}

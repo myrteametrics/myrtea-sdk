@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -29,24 +30,25 @@ func newTestSink(url string) *BatchSink {
 }
 
 func TestSendToIngesterCountsOutcomes(t *testing.T) {
-	status := http.StatusOK
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(status) }))
+	var status atomic.Int32
+	status.Store(http.StatusOK)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(int(status.Load())) }))
 	defer srv.Close()
 	sink := newTestSink(srv.URL)
 	bir := &BulkIngestRequest{DocumentType: "t"}
 	send := func() error { return sink.SendToIngester(context.Background(), bir) }
 
-	count := func(status, reason string) float64 { return value(metricSinkFlush.WithLabelValues(status, reason)) }
+	count := func(status, reason string) float64 { return value(metricSinkBatches.WithLabelValues(status, reason)) }
 	ok0, failed0, httpStatus0 := count("ok", ""), count("error", "request_failed"), count("error", "http_status")
 
 	if err := send(); err != nil {
 		t.Fatalf("200 must succeed: %v", err)
 	}
-	status = http.StatusBadRequest // not retried by the client: reaches the status check
+	status.Store(http.StatusBadRequest) // not retried by the client: reaches the status check
 	if err := send(); err == nil {
 		t.Fatal("400 must fail")
 	}
-	status = http.StatusTooManyRequests // retried, then the client gives up
+	status.Store(http.StatusTooManyRequests) // retried, then the client gives up
 	if err := send(); err == nil {
 		t.Fatal("429 must fail")
 	}
@@ -71,11 +73,25 @@ func TestFlushBufferCountsDroppedBatches(t *testing.T) {
 	defer srv.Close()
 	sink := newTestSink(srv.URL)
 	sink.FormatToBIRs = func([]Message) []*BulkIngestRequest {
-		return []*BulkIngestRequest{{DocumentType: "a"}, {DocumentType: "b"}, {DocumentType: "c"}}
+		return []*BulkIngestRequest{{DocumentType: "a"}, nil, {DocumentType: "b"}, {DocumentType: "c"}}
 	}
 	before := value(metricSinkDroppedBatches)
 	sink.flushBuffer(context.Background(), []Message{nil})
 	if got := value(metricSinkDroppedBatches) - before; got != 3 {
 		t.Fatalf("dropped batches: got %v, want 3 (the failed one and the two after it)", got)
+	}
+}
+
+func TestSendToIngesterCountsCanceled(t *testing.T) {
+	sink := newTestSink("http://127.0.0.1:0")
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	canceled := metricSinkBatches.WithLabelValues("error", "canceled")
+	before := value(canceled)
+	if err := sink.SendToIngester(ctx, &BulkIngestRequest{DocumentType: "t"}); err == nil {
+		t.Fatal("a canceled context must fail")
+	}
+	if got := value(canceled) - before; got != 1 {
+		t.Fatalf("canceled: got %v, want 1", got)
 	}
 }

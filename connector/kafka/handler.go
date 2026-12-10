@@ -230,7 +230,7 @@ func (h *Handler) pollLoop(ctx context.Context, client *kgo.Client, consumer *De
 
 		// PollRecords is strongly recommended when using BlockRebalanceOnPoll.
 		fetches := client.PollRecords(ctx, h.cfg.PollMaxRecords)
-		// The loop turned (even with no record): tells a quiet topic from a blocked consumer.
+		// The loop turned. PollRecords blocks while there is nothing to fetch, so this stops on a quiet topic.
 		consumermetrics.Poll()
 		if fetches.IsClientClosed() {
 			zap.L().Info("Client closed, stopping consumer")
