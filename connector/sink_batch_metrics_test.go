@@ -2,6 +2,7 @@ package connector
 
 import (
 	"context"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
@@ -93,5 +94,60 @@ func TestSendToIngesterCountsCanceled(t *testing.T) {
 	}
 	if got := value(canceled) - before; got != 1 {
 		t.Fatalf("canceled: got %v, want 1", got)
+	}
+}
+
+func TestSendToIngesterDoesNotHangOnStalledBody(t *testing.T) {
+	previous := drainTimeout
+	drainTimeout = 100 * time.Millisecond
+	defer func() { drainTimeout = previous }()
+
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		w.(http.Flusher).Flush() // headers are sent, the body never ends
+		<-release
+	}))
+	defer srv.Close()
+	defer close(release)
+
+	sink := newTestSink(srv.URL)
+	sink.Client.HTTPClient.Timeout = 0 // the case where nothing else would interrupt the read
+	done := make(chan error, 1)
+	go func() { done <- sink.SendToIngester(context.Background(), &BulkIngestRequest{DocumentType: "t"}) }()
+
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("the batch was accepted (200), got %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("SendToIngester is blocked on the response body")
+	}
+}
+
+func TestSendToIngesterReusesTheConnection(t *testing.T) {
+	var connections atomic.Int32
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"status":"ok"}`))
+	}))
+	srv.Config.ConnState = func(_ net.Conn, state http.ConnState) {
+		if state == http.StateNew {
+			connections.Add(1)
+		}
+	}
+	srv.Start()
+	defer srv.Close()
+
+	sink := newTestSink(srv.URL)
+	sink.Client = retryablehttp.NewClient()
+	sink.Client.Logger = nil
+	for range 3 {
+		if err := sink.SendToIngester(context.Background(), &BulkIngestRequest{DocumentType: "t"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := connections.Load(); got != 1 {
+		t.Fatalf("connections: got %d, want 1", got)
 	}
 }

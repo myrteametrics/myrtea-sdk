@@ -34,7 +34,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `BatchSink.flushBuffer` no longer fails silently: a failed send to the ingester is logged at error level with the
   number of dropped batches (the rest of the flush is still abandoned, behaviour unchanged)
-- `BatchSink.SendToIngester` now drains and closes the response body (the connection could not be reused)
+- `BatchSink.SendToIngester` now drains and closes the response body (the connection could not be reused). The drain is
+  limited to 4 KiB and 2 seconds, so that a server stalling its response body cannot block the sink
 
 
 ## [v5.4.7] - 2026-10-06

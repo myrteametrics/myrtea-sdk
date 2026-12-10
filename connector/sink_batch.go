@@ -38,6 +38,12 @@ var (
 	})
 )
 
+// Limits of the response body drain done to reuse the connection. Beyond them the connection is simply closed.
+const maxDrainBytes = 4096
+
+// drainTimeout is a variable so that tests can shorten it.
+var drainTimeout = 2 * time.Second
+
 // sendError carries the reason of a failed send so that it can be counted and logged.
 type sendError struct {
 	reason     string
@@ -145,7 +151,11 @@ func (sink *BatchSink) sendToIngester(ctx context.Context, bir *BulkIngestReques
 		return &sendError{reason: "marshal", err: err}
 	}
 
-	req, err := retryablehttp.NewRequestWithContext(ctx, "POST", sink.TargetURL, bytes.NewBuffer(json))
+	// reqCtx lets the drain below give up on a body that never ends, even with a client that has no timeout.
+	reqCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	req, err := retryablehttp.NewRequestWithContext(reqCtx, "POST", sink.TargetURL, bytes.NewBuffer(json))
 	if err != nil {
 		return &sendError{reason: "request_failed", err: err}
 	}
@@ -159,9 +169,12 @@ func (sink *BatchSink) sendToIngester(ctx context.Context, bir *BulkIngestReques
 		}
 		return &sendError{reason: reason, err: err}
 	}
-	// Drain then close the body, so that the connection can be reused.
+	// Drain then close the body, so that the connection can be reused. The drain is bounded in size and in time:
+	// flushes are synchronous, a server stalling its body would otherwise stop the sink.
 	defer func() {
-		_, _ = io.Copy(io.Discard, resp.Body)
+		timer := time.AfterFunc(drainTimeout, cancel)
+		defer timer.Stop()
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, maxDrainBytes))
 		_ = resp.Body.Close()
 	}()
 	if resp.StatusCode != http.StatusOK {
