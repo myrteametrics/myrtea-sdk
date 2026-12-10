@@ -5,11 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [v5.4.8] - 2026-11-26
 
 ### Added
 
 - Add `redis.NewRedisClientWithOptions` and `redis.Options` to tune `ShardsRefreshInterval` and `ConnWriteTimeout`
+
+- `BatchSink` metrics: `myrtea_sink_batches_sent_total{status,reason}` (reasons: `request_failed`, `http_status`,
+  `marshal`, `canceled` on shutdown), `myrtea_sink_flush_duration_seconds` and `myrtea_sink_dropped_batches_total`
+  (the failed batch and those after it), registered on the default registry (every connector exposes them)
+
+- Kafka consumer metrics (new package `connector/consumermetrics`, used by both the franz-go consumer in `connector/kafka`
+  and the deprecated sarama consumers): `myrtea_kafka_connector_last_poll_timestamp_seconds`,
+  `myrtea_kafka_connector_last_message_timestamp_seconds{topic}`,
+  `myrtea_kafka_connector_message_duration_seconds{topic}` and
+  `myrtea_kafka_connector_message_in_flight_since_timestamp_seconds{topic,partition}`. A flat message counter can mean a
+  quiet topic or a stuck consumer: a partition is stuck when its in-flight value is above 0 and old. `last_poll` alone
+  cannot tell (it is shared by every loop, and with franz-go it stops on a quiet topic)
 
 ### Changed
 
@@ -17,6 +29,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   as a safeguard on top of the refreshes rueidis does on redirections and connection errors
 - Update the dependencies (rueidis v1.0.80, sarama v1.62.0, franz-go v1.22.3, chi v5.5.0, zap v1.28.0, ...).
   sarama v1.62.0 requires Go 1.26, the minimum Go version of the module goes from 1.25 to 1.26
+
+### Fixed
+
+- `BatchSink.flushBuffer` no longer fails silently: a failed send to the ingester is logged at error level with the
+  number of dropped batches (the rest of the flush is still abandoned, behaviour unchanged)
+- `BatchSink.SendToIngester` now drains and closes the response body (the connection could not be reused). The drain is
+  limited to 4 KiB and 2 seconds, so that a server stalling its response body cannot block the sink
+
 
 ## [v5.4.7] - 2026-10-06
 
