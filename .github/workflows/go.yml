@@ -29,17 +29,10 @@ jobs:
 
       - name: Upload coverage artifact
         if: github.event_name == 'push'
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: coverage
           path: ./coverage.out
-
-      - name: Download coverage artifact
-        if: github.event_name == 'push'
-        uses: actions/download-artifact@v6
-        with:
-          name: coverage
-          path: .
 
       - name: Upload coverage reports to Codecov
         if: github.event_name == 'push'
