@@ -9,8 +9,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Add `redis.NewRedisClientWithOptions` and `redis.Options` to tune `ShardsRefreshInterval` and `ConnWriteTimeout`
 - Add `elasticsearch.CheckVersionContext` to bound the version check with a context
+
+### Fixed
+
+- `elasticsearch.ReplaceGlobals` no longer blocks on a server which accepts the connection but never answers
+  (frozen node, proxy or load balancer without backend): the version check is bounded by
+  `elasticsearch.DefaultVersionCheckTimeout` (10s) and runs outside the global lock, so `elasticsearch.C()` is not
+  blocked meanwhile. `elasticsearch.CheckVersion` is bounded by the same timeout. A failed version check is logged
+  with its error and the client is replaced anyway, as before
+
+## [v5.4.8] - 2026-11-26
+
+### Added
+
+- Add `redis.NewRedisClientWithOptions` and `redis.Options` to tune `ShardsRefreshInterval` and `ConnWriteTimeout`
+
+- `BatchSink` metrics: `myrtea_sink_batches_sent_total{status,reason}` (reasons: `request_failed`, `http_status`,
+  `marshal`, `canceled` on shutdown), `myrtea_sink_flush_duration_seconds` and `myrtea_sink_dropped_batches_total`
+  (the failed batch and those after it), registered on the default registry (every connector exposes them)
+
+- Kafka consumer metrics (new package `connector/consumermetrics`, used by both the franz-go consumer in `connector/kafka`
+  and the deprecated sarama consumers): `myrtea_kafka_connector_last_poll_timestamp_seconds`,
+  `myrtea_kafka_connector_last_message_timestamp_seconds{topic}`,
+  `myrtea_kafka_connector_message_duration_seconds{topic}` and
+  `myrtea_kafka_connector_message_in_flight_since_timestamp_seconds{topic,partition}`. A flat message counter can mean a
+  quiet topic or a stuck consumer: a partition is stuck when its in-flight value is above 0 and old. `last_poll` alone
+  cannot tell (it is shared by every loop, and with franz-go it stops on a quiet topic)
 
 ### Changed
 
@@ -21,11 +46,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- `elasticsearch.ReplaceGlobals` no longer blocks on a server which accepts the connection but never answers
-  (frozen node, proxy or load balancer without backend): the version check is bounded by
-  `elasticsearch.DefaultVersionCheckTimeout` (10s) and runs outside the global lock, so `elasticsearch.C()` is not
-  blocked meanwhile. `elasticsearch.CheckVersion` is bounded by the same timeout. A failed version check is logged
-  with its error and the client is replaced anyway, as before
+- `BatchSink.flushBuffer` no longer fails silently: a failed send to the ingester is logged at error level with the
+  number of dropped batches (the rest of the flush is still abandoned, behaviour unchanged)
+- `BatchSink.SendToIngester` now drains and closes the response body (the connection could not be reused). The drain is
+  limited to 4 KiB and 2 seconds, so that a server stalling its response body cannot block the sink
+
 
 ## [v5.4.7] - 2026-10-06
 

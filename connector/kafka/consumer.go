@@ -5,7 +5,9 @@ import (
 	"os"
 	"sync"
 	"sync/atomic"
+	"time"
 
+	"github.com/myrteametrics/myrtea-sdk/v5/connector/consumermetrics"
 	"github.com/twmb/franz-go/pkg/kgo"
 	"go.uber.org/zap"
 )
@@ -58,6 +60,9 @@ type partitionConsumer struct {
 func (pc *partitionConsumer) consume() {
 	defer close(pc.done)
 
+	consumermetrics.Claim(pc.topic, pc.partition)
+	defer consumermetrics.Release(pc.topic, pc.partition)
+
 	zap.L().Info("Starting partition consumer",
 		zap.String("topic", pc.topic),
 		zap.Int32("partition", pc.partition))
@@ -87,6 +92,11 @@ func (pc *partitionConsumer) consume() {
 // faulty message cannot crash the whole connector. Recovery is bounded by
 // ConsumerParams.MaxPermittedPanics (see handlePanic).
 func (pc *partitionConsumer) process(record *kgo.Record) {
+	start := time.Now()
+	consumermetrics.Start(pc.topic, pc.partition)
+	defer func() {
+		consumermetrics.Processed(pc.topic, pc.partition, time.Since(start))
+	}()
 	defer func() {
 		if r := recover(); r != nil {
 			handlePanic(r, pc.params, pc.panicCount)
