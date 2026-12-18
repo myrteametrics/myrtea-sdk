@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Add `elasticsearch.CheckVersionContext` to bound the version check with a context
+
+### Fixed
+
+- `elasticsearch.ReplaceGlobals` no longer blocks on a server which accepts the connection but never answers
+  (frozen node, proxy or load balancer without backend): the version check is bounded by
+  `elasticsearch.DefaultVersionCheckTimeout` (10s) and runs outside the global lock, so `elasticsearch.C()` is not
+  blocked meanwhile. `elasticsearch.CheckVersion` is bounded by the same timeout. A failed version check is logged
+  with its error and the client is replaced anyway, as before
+
 ## [v5.4.8] - 2026-11-26
 
 ### Added
