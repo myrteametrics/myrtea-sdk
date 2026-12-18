@@ -1,6 +1,7 @@
 package render
 
 import (
+	"bytes"
 	"encoding/json"
 	"net/http"
 
@@ -87,15 +88,31 @@ func NotImplemented(w http.ResponseWriter, r *http.Request) {
 }
 
 // JSON try to encode an interface and returns it in a specific ResponseWriter (or returns an internal server error)
+// The data is encoded before anything is written, so that an encoding failure is answered with a single APIError
+// and a 500 status, instead of an error appended to a response already sent as a success.
 func JSON(w http.ResponseWriter, r *http.Request, data interface{}) {
-	OK(w, r)
-
-	err := json.NewEncoder(w).Encode(data)
+	body, err := encodeJSON(data)
 	if err != nil {
 		zap.L().Error("Render JSON encode", zap.Error(err))
-		Error(w, r, ErrAPIEncodeJSONBody, err)
+		apiError := ErrAPIEncodeJSONBody
+		apiError.Status = http.StatusInternalServerError
+		Error(w, r, apiError, err)
 		return
 	}
+
+	OK(w, r)
+	if _, err := w.Write(body); err != nil {
+		zap.L().Error("Render JSON write", zap.Error(err))
+	}
+}
+
+// encodeJSON encodes data exactly as json.NewEncoder(w).Encode(data) writes it (HTML characters escaped, trailing newline)
+func encodeJSON(data interface{}) ([]byte, error) {
+	var buffer bytes.Buffer
+	if err := json.NewEncoder(&buffer).Encode(data); err != nil {
+		return nil, err
+	}
+	return buffer.Bytes(), nil
 }
 
 // Error handles and return an error (JSON format) with corresponding HTTP status
@@ -107,14 +124,17 @@ func Error(w http.ResponseWriter, r *http.Request, apiError APIError, err error)
 		apiError.Details = err.Error()
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(apiError.Status)
-
-	encodeErr := json.NewEncoder(w).Encode(apiError)
+	// Encode before writing the status, so that a failure is not reported after a status already sent
+	body, encodeErr := encodeJSON(apiError)
 	if encodeErr != nil {
 		zap.L().Error("Error JSON encode", zap.Error(encodeErr))
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
 
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(apiError.Status)
+	if _, err := w.Write(body); err != nil {
+		zap.L().Error("Error JSON write", zap.Error(err))
+	}
 }

@@ -342,13 +342,35 @@ func TestExtractFromDate(t *testing.T) {
 		t.FailNow()
 	}
 
+	// 2020-02-08 is a Saturday: dayOfMonth is the day of the month, dayOfWeek the weekday (Monday = 1)
 	res, err = extractFromDate("2020-02-08T12:31:18.000", "dayOfMonth")
+	if err != nil {
+		t.Error(err)
+		t.FailNow()
+	}
+	if res != 8 {
+		t.Errorf("Result: %d, Expected: %d", res, 8)
+		t.FailNow()
+	}
+
+	res, err = extractFromDate("2020-02-08T12:31:18.000", "dayOfWeek")
 	if err != nil {
 		t.Error(err)
 		t.FailNow()
 	}
 	if res != 6 {
 		t.Errorf("Result: %d, Expected: %d", res, 6)
+		t.FailNow()
+	}
+
+	res, err = extractFromDate("2020-02-09T12:31:18.000", "dayOfWeek")
+	if err != nil {
+		t.Error(err)
+		t.FailNow()
+	}
+	weekday, _ := dayOfWeek("2020-02-09T12:31:18.000")
+	if res != 7 || res != weekday {
+		t.Errorf("Result: %d, Expected: %d, as dayOfWeek() %d", res, 7, weekday)
 		t.FailNow()
 	}
 

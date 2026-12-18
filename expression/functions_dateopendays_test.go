@@ -93,3 +93,33 @@ func TestAddDurationOpenDaysInvalid(t *testing.T) {
 		t.FailNow()
 	}
 }
+
+func TestOpenDaysCalendarNameNotAString(t *testing.T) {
+	calls := map[string]func(...interface{}) (interface{}, error){
+		"delayInOpenDays":     delayInOpenDays,
+		"addDurationOpenDays": addDurationOpenDays,
+	}
+	for name, call := range calls {
+		t.Run(name, func(t *testing.T) {
+			defer func() {
+				if recovered := recover(); recovered != nil {
+					t.Fatalf("panic: %v", recovered)
+				}
+			}()
+			second := "2020-02-10T12:30:00.000"
+			if name == "addDurationOpenDays" {
+				second = "24h"
+			}
+			_, err := call("2020-02-08T12:30:00.000", second, 5.0)
+			if err == nil || err.Error() != name+"() expects a calendar name as third argument, got float64" {
+				t.Errorf("unexpected error: %v", err)
+			}
+		})
+	}
+
+	// Through the language, the same error is returned instead of a recovered panic
+	_, err := Process(LangEval, `calendar_add_od(now, "1h", 3)`, map[string]interface{}{})
+	if err == nil || err.Error() != "addDurationOpenDays() expects a calendar name as third argument, got float64" {
+		t.Errorf("unexpected error: %v", err)
+	}
+}

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"strconv"
+	"strings"
 )
 
 // Usage: <value> [<value>...]
@@ -25,7 +26,8 @@ func length(input interface{}) (interface{}, error) {
 	}
 }
 
-// Usage: <value> [<value>...]
+// Usage: max(<array>)
+// The array holds numbers (or numeric strings), or strings compared as text
 func mathMax(input interface{}) (interface{}, error) {
 	switch v := input.(type) {
 	case []int:
@@ -34,12 +36,22 @@ func mathMax(input interface{}) (interface{}, error) {
 		return maxStrings(v), nil
 	case []float64:
 		return maxFloats(v), nil
-	default:
-		return nil, errors.New("Not suported input type in function length")
+	case []interface{}:
+		if len(v) == 0 {
+			return nil, errors.New("max() expects a non-empty array")
+		}
+		if numbers, ok := arrayAsNumbers(v); ok {
+			return maxFloats(numbers), nil
+		}
+		if texts, ok := arrayAsStrings(v); ok {
+			return maxStrings(texts), nil
+		}
 	}
+	return nil, errors.New("max() expects an array of numbers or of strings")
 }
 
-// Usage: <value> [<value>...]
+// Usage: min(<array>)
+// The array holds numbers (or numeric strings), or strings compared as text
 func mathMin(input interface{}) (interface{}, error) {
 	switch v := input.(type) {
 	case []int:
@@ -48,33 +60,91 @@ func mathMin(input interface{}) (interface{}, error) {
 		return minStrings(v), nil
 	case []float64:
 		return minFloats(v), nil
-	default:
-		return nil, errors.New("Not suported input type in function length")
+	case []interface{}:
+		if len(v) == 0 {
+			return nil, errors.New("min() expects a non-empty array")
+		}
+		if numbers, ok := arrayAsNumbers(v); ok {
+			return minFloats(numbers), nil
+		}
+		if texts, ok := arrayAsStrings(v); ok {
+			return minStrings(texts), nil
+		}
 	}
+	return nil, errors.New("min() expects an array of numbers or of strings")
 }
 
-// Usage: <value> [<value>...]
+// Usage: sum(<array>)
+// The array holds numbers or numeric strings
 func sum(input interface{}) (interface{}, error) {
 	switch v := input.(type) {
 	case []int:
 		return sumInts(v), nil
 	case []float64:
 		return sumFloats(v), nil
-	default:
-		return nil, errors.New("Not suported input type in function length")
+	case []interface{}:
+		if len(v) == 0 {
+			return nil, errors.New("sum() expects a non-empty array")
+		}
+		if numbers, ok := arrayAsNumbers(v); ok {
+			return sumFloats(numbers), nil
+		}
 	}
+	return nil, errors.New("sum() expects an array of numbers")
 }
 
-// Usage: <value> [<value>...]
+// Usage: average(<array>)
+// The array holds numbers or numeric strings
 func average(input interface{}) (interface{}, error) {
 	switch v := input.(type) {
 	case []int:
 		return averageInts(v), nil
 	case []float64:
 		return averageFloats(v), nil
-	default:
-		return nil, errors.New("Not suported input type in function length")
+	case []interface{}:
+		if len(v) == 0 {
+			return nil, errors.New("average() expects a non-empty array")
+		}
+		if numbers, ok := arrayAsNumbers(v); ok {
+			return averageFloats(numbers), nil
+		}
 	}
+	return nil, errors.New("average() expects an array of numbers")
+}
+
+// arrayAsNumbers converts an array written in an expression or read from fact data to numbers.
+// Every element must be a number or a string holding a finite number.
+func arrayAsNumbers(values []interface{}) ([]float64, bool) {
+	numbers := make([]float64, 0, len(values))
+	for _, value := range values {
+		if n, ok := toFloat64(value); ok {
+			numbers = append(numbers, n)
+			continue
+		}
+		text, ok := value.(string)
+		if !ok {
+			return nil, false
+		}
+		n, err := strconv.ParseFloat(strings.TrimSpace(text), 64)
+		if err != nil || math.IsNaN(n) || math.IsInf(n, 0) {
+			return nil, false
+		}
+		numbers = append(numbers, n)
+	}
+	return numbers, true
+}
+
+// arrayAsStrings returns the elements of an array when they are all strings
+func arrayAsStrings(values []interface{}) ([]string, bool) {
+	texts := make([]string, 0, len(values))
+	for _, value := range values {
+		text, ok := value.(string)
+		if !ok {
+			return nil, false
+		}
+		texts = append(texts, text)
+	}
+	return texts, true
 }
 
 func maxInts(input []int) float64 {
