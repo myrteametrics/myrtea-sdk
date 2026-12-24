@@ -5,23 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [v5.4.8] - 2026-11-19
+## [v5.4.9] - 2026-12-24
 
 ### Added
 
-- Add `redis.NewRedisClientWithOptions` and `redis.Options` to tune `ShardsRefreshInterval` and `ConnWriteTimeout`
-
-- `BatchSink` metrics: `myrtea_sink_batches_sent_total{status,reason}` (reasons: `request_failed`, `http_status`,
-  `marshal`, `canceled` on shutdown), `myrtea_sink_flush_duration_seconds` and `myrtea_sink_dropped_batches_total`
-  (the failed batch and those after it), registered on the default registry (every connector exposes them)
-
-- Kafka consumer metrics (new package `connector/consumermetrics`, used by both the franz-go consumer in `connector/kafka`
-  and the deprecated sarama consumers): `myrtea_kafka_connector_last_poll_timestamp_seconds`,
-  `myrtea_kafka_connector_last_message_timestamp_seconds{topic}`,
-  `myrtea_kafka_connector_message_duration_seconds{topic}` and
-  `myrtea_kafka_connector_message_in_flight_since_timestamp_seconds{topic,partition}`. A flat message counter can mean a
-  quiet topic or a stuck consumer: a partition is stuck when its in-flight value is above 0 and old. `last_poll` alone
-  cannot tell (it is shared by every loop, and with franz-go it stops on a quiet topic)
 - Add `ActionConditionSlot.Offset`: an action can depend on a "set" action at any number of ticks back
   (T, T-1, T-2, ...), one slot per offset
 - Add `ActionCondition.Slot`, `ActionCondition.MaxEnabledOffset` and `ActionCondition.Validate`
@@ -32,10 +19,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- `redis.NewRedisClient` scans the cluster topology every 30s (`redis.DefaultShardsRefreshInterval`),
-  as a safeguard on top of the refreshes rueidis does on redirections and connection errors
-- Update the dependencies (rueidis v1.0.80, sarama v1.62.0, franz-go v1.22.3, chi v5.5.0, zap v1.28.0, ...).
-  sarama v1.62.0 requires Go 1.26, the minimum Go version of the module goes from 1.25 to 1.26
 - **Breaking for expressions using it:** `extract_from_date(date, "dayOfMonth")` returns the day of the month
   (1 to 31), as its name says; it returned the day of the week. Rules, facts or parameters that relied on the
   weekday through "dayOfMonth" now get the day of the month and must use `extract_from_date(date, "dayOfWeek")`
@@ -64,6 +47,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `generate_time_range_indexes` recognises the hourly templates `YYYYMMDDHH` and `YYYY-MM-DD-HH`: they were
   taken for daily ones (one index per day, without the hour). Daily, monthly and yearly templates give the
   same result as before
+
+## [v5.4.8] - 2026-11-26
+
+### Added
+
+- Add `redis.NewRedisClientWithOptions` and `redis.Options` to tune `ShardsRefreshInterval` and `ConnWriteTimeout`
+
+- `BatchSink` metrics: `myrtea_sink_batches_sent_total{status,reason}` (reasons: `request_failed`, `http_status`,
+  `marshal`, `canceled` on shutdown), `myrtea_sink_flush_duration_seconds` and `myrtea_sink_dropped_batches_total`
+  (the failed batch and those after it), registered on the default registry (every connector exposes them)
+
+- Kafka consumer metrics (new package `connector/consumermetrics`, used by both the franz-go consumer in `connector/kafka`
+  and the deprecated sarama consumers): `myrtea_kafka_connector_last_poll_timestamp_seconds`,
+  `myrtea_kafka_connector_last_message_timestamp_seconds{topic}`,
+  `myrtea_kafka_connector_message_duration_seconds{topic}` and
+  `myrtea_kafka_connector_message_in_flight_since_timestamp_seconds{topic,partition}`. A flat message counter can mean a
+  quiet topic or a stuck consumer: a partition is stuck when its in-flight value is above 0 and old. `last_poll` alone
+  cannot tell (it is shared by every loop, and with franz-go it stops on a quiet topic)
+
+### Changed
+
+- `redis.NewRedisClient` scans the cluster topology every 30s (`redis.DefaultShardsRefreshInterval`),
+  as a safeguard on top of the refreshes rueidis does on redirections and connection errors
+- Update the dependencies (rueidis v1.0.80, sarama v1.62.0, franz-go v1.22.3, chi v5.5.0, zap v1.28.0, ...).
+  sarama v1.62.0 requires Go 1.26, the minimum Go version of the module goes from 1.25 to 1.26
 
 ### Fixed
 
